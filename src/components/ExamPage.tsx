@@ -89,6 +89,7 @@ export function ExamPage({
     <section className="exam-page">
       <header className="exam-header">
         <div>
+          <div className="paper-label">ANSWER SHEET</div>
           <h1>線上測驗</h1>
           <p>
             {exam.studentName}（{exam.studentId}）

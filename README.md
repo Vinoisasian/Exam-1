@@ -58,12 +58,20 @@ Use the first row as headers. Add student data starting from row 2.
 
 When changing Apps Script code later, create a new deployment version or update the existing deployment.
 
-## 5. Set `VITE_GOOGLE_SCRIPT_URL`
+Before connecting the frontend, open this URL in an incognito browser:
+
+```text
+https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec?action=validateSetup
+```
+
+It must return JSON. If it shows a Google sign-in page, the Web App access is not public enough for the exam site.
+
+## 5. Set `GOOGLE_SCRIPT_URL`
 
 Create `.env` in the project root:
 
 ```bash
-VITE_GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
+GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
 ```
 
 For local development:
@@ -81,7 +89,7 @@ npm run dev
 4. Add this environment variable in Vercel:
 
 ```text
-VITE_GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
+GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
 ```
 
 5. Deploy.

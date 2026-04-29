@@ -12,10 +12,18 @@ function doPost(e) {
       return jsonResponse_(startExam(payload.studentId));
     }
 
+    if (payload.action === 'loginStudent') {
+      return jsonResponse_(loginStudent(payload.studentId));
+    }
+
     if (payload.action === 'submitExam') {
       return jsonResponse_(
         submitExam(payload.sessionId, payload.studentId, payload.answers || [])
       );
+    }
+
+    if (payload.action === 'validateSetup') {
+      return jsonResponse_(validateSetup());
     }
 
     return jsonResponse_({ success: false, error: '未知的操作。' });
@@ -25,6 +33,19 @@ function doPost(e) {
       error: error && error.message ? error.message : '伺服器發生錯誤。',
     });
   }
+}
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'validateSetup') {
+    return jsonResponse_(validateSetup());
+  }
+
+  return jsonResponse_({
+    success: true,
+    message: 'Exam GAS is running',
+    action: e && e.parameter ? e.parameter.action || '' : '',
+    timestamp: new Date().toISOString(),
+  });
 }
 
 function startExam(studentId) {
@@ -62,6 +83,32 @@ function startExam(studentId) {
   };
 }
 
+function loginStudent(studentId) {
+  const cleanStudentId = String(studentId || '').trim();
+  if (!cleanStudentId) {
+    throw new Error('請輸入學號。');
+  }
+
+  const student = findStudentById_(cleanStudentId);
+  if (!student) {
+    return { success: false, error: '找不到此學號，請確認後再試。' };
+  }
+
+  const attempts = getStudentAttempts_(student.rowNumber);
+  const scores = attempts.map(function (attempt) {
+    return attempt.score;
+  });
+
+  return {
+    success: true,
+    studentId: student.studentId,
+    studentName: student.studentName,
+    attempts: attempts,
+    highestScore: scores.length ? Math.max.apply(null, scores) : null,
+    leaderboard: getLeaderboard(),
+  };
+}
+
 function submitExam(sessionId, studentId, answers) {
   const cleanSessionId = String(sessionId || '').trim();
   const cleanStudentId = String(studentId || '').trim();
@@ -89,15 +136,37 @@ function submitExam(sessionId, studentId, answers) {
     }
   });
 
+  const missingAnswers = selectedQuestionIds.filter(function (questionId) {
+    return !answerMap[questionId];
+  });
+
+  if (missingAnswers.length > 0) {
+    throw new Error('尚有題目未作答，請完成所有題目後再送出。');
+  }
+
   let correctCount = 0;
+  const review = [];
   selectedQuestionIds.forEach(function (questionId) {
     const question = questionsById[questionId];
     if (!question) {
       throw new Error('題庫資料不完整，請聯絡老師。');
     }
-    if (answerMap[questionId] === question.correctAnswer) {
+    const selectedKey = answerMap[questionId];
+    const isCorrect = selectedKey === question.correctAnswer;
+
+    if (isCorrect) {
       correctCount += 1;
     }
+
+    review.push({
+      questionId: question.id,
+      section: question.section,
+      questionText: question.questionText,
+      options: question.options,
+      selectedKey: selectedKey,
+      correctKey: question.correctAnswer,
+      isCorrect: isCorrect,
+    });
   });
 
   const score = Math.min(100, correctCount * SCORE_PER_QUESTION);
@@ -119,6 +188,7 @@ function submitExam(sessionId, studentId, answers) {
     totalQuestions: selectedQuestionIds.length,
     studentName: student ? student.studentName : cleanStudentId,
     leaderboard: getLeaderboard(),
+    review: review,
   };
 }
 
@@ -162,6 +232,33 @@ function getLeaderboard() {
   });
 }
 
+function validateSetup() {
+  const students = readStudents_();
+  const questions = readQuestions_();
+  const invalidQuestions = questions.filter(function (question) {
+    return !question.options.some(function (option) {
+      return option.key === question.correctAnswer;
+    });
+  });
+
+  return {
+    success: true,
+    sheets: {
+      students: students.length,
+      questions: questions.length,
+      sessionsSheetReady: !!getOrCreateSheet_(SESSIONS_SHEET_NAME),
+    },
+    exam: {
+      questionCount: QUESTION_COUNT,
+      scorePerQuestion: SCORE_PER_QUESTION,
+      enoughQuestions: questions.length >= QUESTION_COUNT,
+      invalidAnswerKeys: invalidQuestions.map(function (question) {
+        return question.id;
+      }),
+    },
+  };
+}
+
 function readStudents_() {
   const sheet = getSheet_(STUDENTS_SHEET_NAME);
   const values = sheet.getDataRange().getValues();
@@ -175,6 +272,24 @@ function readStudents_() {
       };
     })
     .filter(function (student) { return student.studentId; });
+}
+
+function getStudentAttempts_(rowNumber) {
+  const sheet = getSheet_(STUDENTS_SHEET_NAME);
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn < 3) return [];
+
+  const values = sheet.getRange(rowNumber, 3, 1, lastColumn - 2).getValues()[0];
+  return values
+    .map(function (value, index) {
+      return {
+        attemptNumber: index + 1,
+        score: Number(value),
+      };
+    })
+    .filter(function (attempt) {
+      return !isNaN(attempt.score);
+    });
 }
 
 function findStudentById_(studentId) {
@@ -213,14 +328,22 @@ function readQuestions_() {
 
       return {
         id: id,
-        section: String(item.section || ''),
+        section: String(item.sectiontitle || item.section || item.sectionid || ''),
         questionText: String(item.questiontext || item.question || ''),
         options: options,
         correctAnswer: String(item.correctanswer || item.answer || '').trim().toUpperCase(),
       };
     })
     .filter(function (question) {
-      return question.id && question.questionText && question.options.length >= 2 && question.correctAnswer;
+      const answerHasOption = question.options.some(function (option) {
+        return option.key === question.correctAnswer;
+      });
+
+      return question.id
+        && question.questionText
+        && question.options.length >= 2
+        && question.correctAnswer
+        && answerHasOption;
     });
 }
 

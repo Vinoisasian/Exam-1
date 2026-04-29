@@ -1,20 +1,22 @@
-import type { AnswerPayload, ApiFailure, ExamResult, StartedExam } from "./types";
+import type {
+  AnswerPayload,
+  ApiFailure,
+  ExamResult,
+  StartedExam,
+  StudentProfile,
+} from "./types";
 
-const scriptUrl = import.meta.env.VITE_GOOGLE_SCRIPT_URL as string | undefined;
+const apiUrl = import.meta.env.VITE_EXAM_API_URL || "/api/gas";
 
 async function postToAppsScript<T>(
   payload: Record<string, unknown>
 ): Promise<T> {
-  if (!scriptUrl) {
-    throw new Error("尚未設定 VITE_GOOGLE_SCRIPT_URL。");
-  }
-
-  const response = await fetch(scriptUrl, {
+  const response = await fetch(apiUrl, {
     method: "POST",
-    // Avoid a JSON content-type preflight because Apps Script web apps cannot
-    // reliably answer browser OPTIONS requests.
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(payload),
-    redirect: "follow",
   });
 
   const text = await response.text();
@@ -40,6 +42,13 @@ async function postToAppsScript<T>(
 export function startExam(studentId: string): Promise<StartedExam> {
   return postToAppsScript<StartedExam>({
     action: "startExam",
+    studentId,
+  });
+}
+
+export function loginStudent(studentId: string): Promise<StudentProfile> {
+  return postToAppsScript<StudentProfile>({
+    action: "loginStudent",
     studentId,
   });
 }

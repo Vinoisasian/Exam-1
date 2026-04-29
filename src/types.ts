@@ -20,11 +20,35 @@ export type StartedExam = {
   questions: ExamQuestion[];
 };
 
+export type ScoreAttempt = {
+  attemptNumber: number;
+  score: number;
+};
+
+export type StudentProfile = {
+  success: true;
+  studentId: string;
+  studentName: string;
+  attempts: ScoreAttempt[];
+  highestScore: number | null;
+  leaderboard: LeaderboardEntry[];
+};
+
 export type LeaderboardEntry = {
   rank: number;
   studentId: string;
   studentName: string;
   highestScore: number;
+};
+
+export type ReviewItem = {
+  questionId: string;
+  section: string;
+  questionText: string;
+  options: ExamOption[];
+  selectedKey: OptionKey;
+  correctKey: OptionKey;
+  isCorrect: boolean;
 };
 
 export type ExamResult = {
@@ -34,6 +58,7 @@ export type ExamResult = {
   totalQuestions: number;
   studentName: string;
   leaderboard: LeaderboardEntry[];
+  review: ReviewItem[];
 };
 
 export type ApiFailure = {

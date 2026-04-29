@@ -1,28 +1,48 @@
 import { FormEvent, useState } from "react";
 
 type WelcomePageProps = {
-  onStart: (studentId: string) => void;
+  onLogin: (studentId: string) => void;
   isLoading: boolean;
   error: string;
 };
 
-export function WelcomePage({ onStart, isLoading, error }: WelcomePageProps) {
+export function WelcomePage({ onLogin, isLoading, error }: WelcomePageProps) {
   const [studentId, setStudentId] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedId = studentId.trim();
     if (!trimmedId || isLoading) return;
-    onStart(trimmedId);
+    onLogin(trimmedId);
   }
 
   return (
     <section className="welcome-page">
+      <div className="exam-mark" aria-hidden="true">
+        <span>50</span>
+        <span>題</span>
+      </div>
       <div className="welcome-panel">
-        <h1>網際網路應用軟體開發｜線上測驗</h1>
+        <div className="paper-label">ONLINE EXAM</div>
+        <h1>學生登入</h1>
         <p className="intro-text">
-          本測驗將從題庫隨機抽出 50 題，每題 2 分。請確認學號後開始作答，送出後將無法修改答案。
+          請先輸入學號。登入後可以開始測驗，也可以查看排行榜與自己的歷次分數。
         </p>
+
+        <div className="exam-facts" aria-label="測驗資訊">
+          <div>
+            <strong>50</strong>
+            <span>隨機題目</span>
+          </div>
+          <div>
+            <strong>2</strong>
+            <span>每題分數</span>
+          </div>
+          <div>
+            <strong>100</strong>
+            <span>總分上限</span>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="start-form">
           <label htmlFor="studentId">學號</label>
@@ -41,7 +61,7 @@ export function WelcomePage({ onStart, isLoading, error }: WelcomePageProps) {
           {error && <p className="form-error">{error}</p>}
 
           <button type="submit" disabled={!studentId.trim() || isLoading}>
-            {isLoading ? "載入中..." : "開始測驗"}
+            {isLoading ? "登入中..." : "登入"}
           </button>
         </form>
       </div>
